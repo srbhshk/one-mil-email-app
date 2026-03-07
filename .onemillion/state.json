@@ -1,0 +1,46 @@
+{
+  "schema_version": "1",
+  "updated_at": "2026-03-07T12:52:20.000Z",
+  "pipeline": {
+    "current_phase": "build",
+    "status": "in_progress"
+  },
+  "project": {
+    "name": "one-mil-email-app",
+    "description": "Mail web application with integrated AI assistant that controls the UI programmatically",
+    "stack": {
+      "frontend": "Next.js 15, TypeScript, Tailwind CSS, shadcn/ui, React Query, react-hook-form, Zod, sonner",
+      "backend": "Python 3.13, FastAPI, Motor (MongoDB), Pydantic v2, Gmail API, Anthropic Claude",
+      "database": "MongoDB",
+      "auth": "Google OAuth 2.0 (Gmail)",
+      "realtime": "Gmail Pub/Sub webhooks + WebSocket",
+      "ai": "Anthropic Claude claude-sonnet-4-6 with tool use"
+    }
+  },
+  "scope": {
+    "features": [
+      "Inbox view with email list",
+      "Sent view with email list",
+      "Compose email form",
+      "Email detail view",
+      "Real-time mail sync via Gmail Pub/Sub",
+      "AI assistant panel with UI control",
+      "Natural language compose/send",
+      "Natural language search and filter",
+      "Natural language navigation",
+      "Context-aware reply",
+      "Filter controls: date range, sender, keyword, read/unread"
+    ]
+  },
+  "artifacts": {
+    "backend_dir": "backend/",
+    "frontend_dir": "frontend/",
+    "test_results": null,
+    "security_audit": null,
+    "live_url": null
+  },
+  "handoff": {
+    "next_mode": null,
+    "summary": "Build in progress"
+  }
+}
