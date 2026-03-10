@@ -1,6 +1,7 @@
 """
 WebSocket connection manager — broadcasts real-time events to connected clients.
 """
+
 import json
 import logging
 from typing import Any
@@ -20,7 +21,9 @@ class WebSocketManager:
         if user_id not in self._connections:
             self._connections[user_id] = []
         self._connections[user_id].append(websocket)
-        logger.info("WebSocket connected for user %s (total: %d)", user_id, len(self._connections[user_id]))
+        logger.info(
+            "WebSocket connected for user %s (total: %d)", user_id, len(self._connections[user_id])
+        )
 
     def disconnect(self, user_id: str, websocket: WebSocket) -> None:
         if user_id in self._connections:

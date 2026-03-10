@@ -1,8 +1,9 @@
-from motor.motor_asyncio import AsyncIOMotorDatabase
-from app.models.conversation import Conversation, ConversationMessage
-from datetime import datetime
-from typing import Optional
 import logging
+from datetime import datetime
+
+from motor.motor_asyncio import AsyncIOMotorDatabase
+
+from app.models.conversation import Conversation, ConversationMessage
 
 logger = logging.getLogger(__name__)
 
@@ -17,9 +18,7 @@ class ConversationRepository:
 
     async def find_or_create(self, user_id: str) -> Conversation:
         """Get the active conversation for a user, or create one."""
-        doc = await self.collection.find_one(
-            {"user_id": user_id}, sort=[("updated_at", -1)]
-        )
+        doc = await self.collection.find_one({"user_id": user_id}, sort=[("updated_at", -1)])
         if doc:
             doc["_id"] = str(doc["_id"])
             return Conversation(**doc)
@@ -30,10 +29,9 @@ class ConversationRepository:
         conv.id = str(result.inserted_id)
         return conv
 
-    async def append_message(
-        self, conversation_id: str, message: ConversationMessage
-    ) -> None:
+    async def append_message(self, conversation_id: str, message: ConversationMessage) -> None:
         from bson import ObjectId
+
         await self.collection.update_one(
             {"_id": ObjectId(conversation_id)},
             {
@@ -42,10 +40,9 @@ class ConversationRepository:
             },
         )
 
-    async def update_context(
-        self, conversation_id: str, context: dict
-    ) -> None:
+    async def update_context(self, conversation_id: str, context: dict) -> None:
         from bson import ObjectId
+
         await self.collection.update_one(
             {"_id": ObjectId(conversation_id)},
             {
@@ -60,6 +57,7 @@ class ConversationRepository:
         self, conversation_id: str, limit: int = 20
     ) -> list[ConversationMessage]:
         from bson import ObjectId
+
         doc = await self.collection.find_one({"_id": ObjectId(conversation_id)})
         if not doc:
             return []

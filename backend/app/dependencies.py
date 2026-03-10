@@ -1,10 +1,12 @@
 """
 FastAPI dependency injection — auth, DB, repositories, services.
 """
-from typing import Annotated, Optional
+
+from typing import Annotated
 
 from fastapi import Cookie, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.database import get_db
 from app.models.user import User
@@ -14,12 +16,12 @@ from app.repositories.user_repository import UserRepository
 from app.services.assistant_service import AssistantService
 from app.services.auth_service import AuthService
 from app.services.email_service import EmailService
-from motor.motor_asyncio import AsyncIOMotorDatabase
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
 # ── Repository dependencies ───────────────────────────────────────────────────
+
 
 async def get_user_repo(
     db: Annotated[AsyncIOMotorDatabase, Depends(get_db)],
@@ -40,6 +42,7 @@ async def get_conv_repo(
 
 
 # ── Service dependencies ──────────────────────────────────────────────────────
+
 
 async def get_auth_service(
     user_repo: Annotated[UserRepository, Depends(get_user_repo)],
@@ -63,13 +66,14 @@ async def get_assistant_service(
 
 # ── Auth dependencies ─────────────────────────────────────────────────────────
 
+
 async def get_current_user(
-    credentials: Annotated[Optional[HTTPAuthorizationCredentials], Depends(bearer_scheme)],
-    access_token: Annotated[Optional[str], Cookie()] = None,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    access_token: Annotated[str | None, Cookie()] = None,
     auth_service: AuthService = Depends(get_auth_service),
     user_repo: UserRepository = Depends(get_user_repo),
 ) -> User:
-    token: Optional[str] = None
+    token: str | None = None
 
     if credentials:
         token = credentials.credentials

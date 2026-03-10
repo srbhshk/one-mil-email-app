@@ -2,10 +2,10 @@
 Email service — business logic for fetching, syncing, and sending emails.
 No DB calls here; delegates to EmailRepository and GmailClient.
 """
+
 import asyncio
 import logging
-from datetime import datetime, timedelta
-from typing import Optional
+from datetime import datetime
 
 from app.models.email import (
     ComposeEmailRequest,
@@ -50,9 +50,7 @@ class EmailService:
         total = 0
 
         for folder, labels in LABEL_MAP.items():
-            ids, _ = await asyncio.to_thread(
-                client.fetch_message_ids, labels, max_per_folder
-            )
+            ids, _ = await asyncio.to_thread(client.fetch_message_ids, labels, max_per_folder)
             for gmail_id in ids:
                 try:
                     msg = await asyncio.to_thread(client.fetch_message, gmail_id)
@@ -113,7 +111,7 @@ class EmailService:
     ) -> tuple[list[EmailListItem], int]:
         return await self._email_repo.list_emails(user.id, filters)
 
-    async def get_email(self, user: User, email_id: str) -> Optional[Email]:
+    async def get_email(self, user: User, email_id: str) -> Email | None:
         email = await self._email_repo.find_by_id(email_id, user.id)
         if email and not email.is_read:
             # Mark as read in DB and Gmail
@@ -126,9 +124,7 @@ class EmailService:
                 logger.warning("Could not mark as read in Gmail: %s", exc)
         return email
 
-    async def send_email(
-        self, user: User, request: ComposeEmailRequest
-    ) -> Email:
+    async def send_email(self, user: User, request: ComposeEmailRequest) -> Email:
         client = self._get_client(user)
         sent_msg = await asyncio.to_thread(
             client.send_message,
@@ -149,6 +145,7 @@ class EmailService:
 
     async def setup_push_notifications(self, user: User) -> None:
         from app.config import get_settings
+
         settings = get_settings()
         if not settings.gmail_pubsub_topic:
             logger.warning("GMAIL_PUBSUB_TOPIC not configured, skipping push setup")
@@ -165,7 +162,5 @@ class EmailService:
         await self._save_refreshed_tokens(user, client)
         logger.info("Gmail push notifications set up for user %s", user.id)
 
-    async def search_emails(
-        self, user: User, query: str, limit: int = 20
-    ) -> list[EmailListItem]:
+    async def search_emails(self, user: User, query: str, limit: int = 20) -> list[EmailListItem]:
         return await self._email_repo.search(user.id, query, limit)

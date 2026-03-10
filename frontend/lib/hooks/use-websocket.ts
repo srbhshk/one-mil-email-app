@@ -12,6 +12,9 @@ export function useMailWebSocket(accessToken: string | null) {
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isUnmounted = useRef(false);
+  // connectRef holds the latest connect function so ws.onclose can call it
+  // without triggering the no-use-before-define lint rule
+  const connectRef = useRef<(() => void) | null>(null);
 
   const connect = useCallback(() => {
     if (!accessToken || isUnmounted.current) return;
@@ -54,8 +57,10 @@ export function useMailWebSocket(accessToken: string | null) {
       };
       if (ws_._pingInterval) clearInterval(ws_._pingInterval);
       if (!isUnmounted.current) {
-        // Reconnect after 5s
-        reconnectTimer.current = setTimeout(connect, 5_000);
+        // Reconnect after 5s via ref to avoid stale closure
+        reconnectTimer.current = setTimeout(() => {
+          connectRef.current?.();
+        }, 5_000);
       }
     };
 
@@ -65,6 +70,8 @@ export function useMailWebSocket(accessToken: string | null) {
   }, [accessToken, queryClient]);
 
   useEffect(() => {
+    // Keep connectRef in sync with the latest connect function
+    connectRef.current = connect;
     isUnmounted.current = false;
     connect();
     return () => {

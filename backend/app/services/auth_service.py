@@ -2,17 +2,18 @@
 Auth service — handles Google OAuth flow and JWT token management.
 No DB calls here; delegates to UserRepository.
 """
-import logging
-from datetime import datetime, timedelta
-from typing import Optional
 
+import hashlib
+import logging
+from datetime import UTC, datetime, timedelta
+
+import jwt as pyjwt
 from google_auth_oauthlib.flow import Flow
-from jose import JWTError, jwt
 
 from app.config import get_settings
-from app.models.user import GoogleTokens, User, UserPublic
+from app.models.user import GoogleTokens, User
 from app.repositories.user_repository import UserRepository
-from app.services.gmail_client import GmailClient, GMAIL_SCOPES
+from app.services.gmail_client import GMAIL_SCOPES, GmailClient
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +55,6 @@ class AuthService:
         """
         Exchange auth code for tokens, upsert user, return (user, access_token, refresh_token).
         """
-        settings = get_settings()
         flow = _build_flow()
         flow.fetch_token(code=code)
 
@@ -74,6 +74,7 @@ class AuthService:
 
         # Fetch user info from Google
         import httpx
+
         async with httpx.AsyncClient() as client:
             resp = await client.get(
                 "https://www.googleapis.com/oauth2/v2/userinfo",
@@ -92,52 +93,70 @@ class AuthService:
 
         access_token = self._create_access_token(saved_user.id)
         refresh_token = self._create_refresh_token(saved_user.id)
+
+        # G-008: Store hash of refresh token so we can invalidate it on logout
+        token_hash = hashlib.sha256(refresh_token.encode()).hexdigest()
+        await self._user_repo.update_refresh_token_hash(saved_user.id, token_hash)
+
         return saved_user, access_token, refresh_token
 
     def _create_access_token(self, user_id: str) -> str:
         settings = get_settings()
-        expire = datetime.utcnow() + timedelta(minutes=settings.access_token_expire_minutes)
+        expire = datetime.now(UTC) + timedelta(minutes=settings.access_token_expire_minutes)
         payload = {"sub": user_id, "exp": expire, "type": "access"}
-        return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+        return pyjwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
     def _create_refresh_token(self, user_id: str) -> str:
         settings = get_settings()
-        expire = datetime.utcnow() + timedelta(days=settings.refresh_token_expire_days)
+        expire = datetime.now(UTC) + timedelta(days=settings.refresh_token_expire_days)
         payload = {"sub": user_id, "exp": expire, "type": "refresh"}
-        return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+        return pyjwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
-    def verify_access_token(self, token: str) -> Optional[str]:
+    def verify_access_token(self, token: str) -> str | None:
         """Returns user_id if valid, None otherwise."""
         settings = get_settings()
         try:
-            payload = jwt.decode(
+            payload = pyjwt.decode(
                 token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm]
             )
             if payload.get("type") != "access":
                 return None
             return payload.get("sub")
-        except JWTError:
+        except pyjwt.exceptions.PyJWTError:
             return None
 
-    def verify_refresh_token(self, token: str) -> Optional[str]:
+    def verify_refresh_token(self, token: str) -> str | None:
         """Returns user_id if valid refresh token."""
         settings = get_settings()
         try:
-            payload = jwt.decode(
+            payload = pyjwt.decode(
                 token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm]
             )
             if payload.get("type") != "refresh":
                 return None
             return payload.get("sub")
-        except JWTError:
+        except pyjwt.exceptions.PyJWTError:
             return None
 
-    async def refresh_access_token(self, refresh_token: str) -> Optional[str]:
-        """Returns new access token if refresh token is valid."""
+    async def refresh_access_token(self, refresh_token: str) -> str | None:
+        """Returns new access token if refresh token is valid and not invalidated."""
         user_id = self.verify_refresh_token(refresh_token)
         if not user_id:
             return None
         user = await self._user_repo.find_by_id(user_id)
         if not user:
             return None
-        return self._create_access_token(user_id)
+        # G-008: Verify the token hash matches what we stored at login
+        if user.refresh_token_hash is not None:
+            incoming_hash = hashlib.sha256(refresh_token.encode()).hexdigest()
+            if incoming_hash != user.refresh_token_hash:
+                logger.warning(
+                    "Refresh token hash mismatch for user %s — possible token theft", user_id
+                )
+                return None
+        new_access_token = self._create_access_token(user_id)
+        return new_access_token
+
+    async def invalidate_refresh_token(self, user_id: str) -> None:
+        """Clear the stored refresh token hash, invalidating any outstanding refresh tokens (G-008)."""
+        await self._user_repo.update_refresh_token_hash(user_id, None)

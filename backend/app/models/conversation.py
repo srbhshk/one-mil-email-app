@@ -1,6 +1,7 @@
-from pydantic import BaseModel, Field
 from datetime import datetime
-from typing import Optional, Any
+from typing import Any
+
+from pydantic import BaseModel, Field
 
 
 class ConversationMessage(BaseModel):
@@ -11,12 +12,13 @@ class ConversationMessage(BaseModel):
 
 class UIAction(BaseModel):
     """Represents a UI action the AI assistant wants to perform."""
+
     action: str  # e.g. "navigate", "compose", "filter", "open_email"
     params: dict[str, Any] = {}
 
 
 class Conversation(BaseModel):
-    id: Optional[str] = Field(default=None, alias="_id")
+    id: str | None = Field(default=None, alias="_id")
     user_id: str
     messages: list[ConversationMessage] = []
     context: dict[str, Any] = {}  # current UI context (open email, current view, etc.)

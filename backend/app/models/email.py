@@ -1,7 +1,7 @@
-from pydantic import BaseModel, Field
 from datetime import datetime
-from typing import Optional
 from enum import Enum
+
+from pydantic import BaseModel, Field
 
 
 class EmailFolder(str, Enum):
@@ -13,7 +13,7 @@ class EmailFolder(str, Enum):
 
 
 class EmailAddress(BaseModel):
-    name: Optional[str] = None
+    name: str | None = None
     email: str
 
 
@@ -25,7 +25,7 @@ class EmailAttachment(BaseModel):
 
 
 class Email(BaseModel):
-    id: Optional[str] = Field(default=None, alias="_id")
+    id: str | None = Field(default=None, alias="_id")
     gmail_id: str
     thread_id: str
     user_id: str
@@ -51,6 +51,7 @@ class Email(BaseModel):
 
 class EmailListItem(BaseModel):
     """Lightweight email representation for list views."""
+
     id: str
     gmail_id: str
     thread_id: str
@@ -69,16 +70,16 @@ class ComposeEmailRequest(BaseModel):
     bcc: list[str] = []
     subject: str
     body: str
-    reply_to_gmail_id: Optional[str] = None
-    thread_id: Optional[str] = None
+    reply_to_gmail_id: str | None = None
+    thread_id: str | None = None
 
 
 class EmailFilterParams(BaseModel):
     folder: EmailFolder = EmailFolder.INBOX
-    sender: Optional[str] = None
-    keyword: Optional[str] = None
-    is_read: Optional[bool] = None
-    date_from: Optional[datetime] = None
-    date_to: Optional[datetime] = None
+    sender: str | None = None
+    keyword: str | None = None
+    is_read: bool | None = None
+    date_from: datetime | None = None
+    date_to: datetime | None = None
     page: int = 1
     page_size: int = 20

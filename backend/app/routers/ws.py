@@ -1,15 +1,16 @@
 """
 WebSocket router — real-time push to frontend clients.
 """
+
 import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
 from app.dependencies import get_auth_service, get_user_repo
+from app.repositories.user_repository import UserRepository
 from app.services.auth_service import AuthService
 from app.services.websocket_manager import WebSocketManager, get_ws_manager
-from app.repositories.user_repository import UserRepository
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,7 @@ async def websocket_endpoint(
     try:
         # Send initial connection confirmation
         import json
+
         await websocket.send_text(json.dumps({"type": "connected", "user_id": user_id}))
 
         # Keep connection alive — listen for pings from client

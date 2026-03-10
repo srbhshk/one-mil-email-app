@@ -2,23 +2,22 @@
 Gmail API client — wraps google-api-python-client for async-friendly use.
 All methods are synchronous wrappers called via asyncio.to_thread() where needed.
 """
+
 import base64
-import email as email_lib
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from typing import Optional
 
-from google.oauth2.credentials import Credentials
 from google.auth.transport.requests import Request
+from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
+from app.config import get_settings
 from app.models.email import Email, EmailAddress, EmailFolder
 from app.models.user import GoogleTokens
-from app.config import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -124,16 +123,19 @@ def parse_gmail_message(msg: dict, user_id: str) -> Email:
     date_raw = _get_header(headers, "Date")
 
     sender = _parse_email_address(from_raw) if from_raw else EmailAddress(email="unknown")
-    recipients = [_parse_email_address(r.strip()) for r in to_raw.split(",") if r.strip()] if to_raw else []
+    recipients = (
+        [_parse_email_address(r.strip()) for r in to_raw.split(",") if r.strip()] if to_raw else []
+    )
     cc = [_parse_email_address(r.strip()) for r in cc_raw.split(",") if r.strip()] if cc_raw else []
 
     # Parse date
     try:
         from email.utils import parsedate_to_datetime
+
         date = parsedate_to_datetime(date_raw)
         if date.tzinfo is None:
-            date = date.replace(tzinfo=timezone.utc)
-        date = date.astimezone(timezone.utc).replace(tzinfo=None)
+            date = date.replace(tzinfo=UTC)
+        date = date.astimezone(UTC).replace(tzinfo=None)
     except Exception:
         date = datetime.utcnow()
 
@@ -163,7 +165,7 @@ def parse_gmail_message(msg: dict, user_id: str) -> Email:
 class GmailClient:
     def __init__(self, tokens: GoogleTokens) -> None:
         self._tokens = tokens
-        self._creds: Optional[Credentials] = None
+        self._creds: Credentials | None = None
         self._service = None
 
     def _get_service(self):
@@ -189,8 +191,8 @@ class GmailClient:
         self,
         label_ids: list[str],
         max_results: int = 50,
-        page_token: Optional[str] = None,
-    ) -> tuple[list[str], Optional[str]]:
+        page_token: str | None = None,
+    ) -> tuple[list[str], str | None]:
         """Fetch a page of message IDs for given labels."""
         svc = self._get_service()
         params: dict = {
@@ -209,9 +211,7 @@ class GmailClient:
     def fetch_message(self, gmail_id: str) -> dict:
         """Fetch full message by ID."""
         svc = self._get_service()
-        return svc.users().messages().get(
-            userId="me", id=gmail_id, format="full"
-        ).execute()
+        return svc.users().messages().get(userId="me", id=gmail_id, format="full").execute()
 
     def send_message(
         self,
@@ -220,8 +220,8 @@ class GmailClient:
         body: str,
         cc: list[str] | None = None,
         bcc: list[str] | None = None,
-        thread_id: Optional[str] = None,
-        reply_to_gmail_id: Optional[str] = None,
+        thread_id: str | None = None,
+        reply_to_gmail_id: str | None = None,
     ) -> dict:
         """Send an email and return the sent message dict."""
         svc = self._get_service()
@@ -267,13 +267,17 @@ class GmailClient:
     def setup_push_notifications(self, topic_name: str) -> dict:
         """Set up Gmail push notifications via Pub/Sub."""
         svc = self._get_service()
-        return svc.users().watch(
-            userId="me",
-            body={
-                "topicName": topic_name,
-                "labelIds": ["INBOX", "SENT"],
-            },
-        ).execute()
+        return (
+            svc.users()
+            .watch(
+                userId="me",
+                body={
+                    "topicName": topic_name,
+                    "labelIds": ["INBOX", "SENT"],
+                },
+            )
+            .execute()
+        )
 
     def stop_push_notifications(self) -> None:
         svc = self._get_service()
@@ -283,11 +287,16 @@ class GmailClient:
         """Get incremental history since a given historyId."""
         svc = self._get_service()
         try:
-            result = svc.users().history().list(
-                userId="me",
-                startHistoryId=start_history_id,
-                historyTypes=["messageAdded", "messageDeleted", "labelAdded", "labelRemoved"],
-            ).execute()
+            result = (
+                svc.users()
+                .history()
+                .list(
+                    userId="me",
+                    startHistoryId=start_history_id,
+                    historyTypes=["messageAdded", "messageDeleted", "labelAdded", "labelRemoved"],
+                )
+                .execute()
+            )
             return result.get("history", [])
         except HttpError as e:
             if e.resp.status == 404:

@@ -1,25 +1,26 @@
-from pydantic import BaseModel, Field
 from datetime import datetime
-from typing import Optional
+
+from pydantic import BaseModel, Field
 
 
 class GoogleTokens(BaseModel):
     access_token: str
-    refresh_token: Optional[str] = None
+    refresh_token: str | None = None
     token_uri: str = "https://oauth2.googleapis.com/token"
     scopes: list[str] = []
-    expiry: Optional[datetime] = None
+    expiry: datetime | None = None
 
 
 class User(BaseModel):
-    id: Optional[str] = Field(default=None, alias="_id")
+    id: str | None = Field(default=None, alias="_id")
     google_id: str
     email: str
     name: str
-    picture: Optional[str] = None
+    picture: str | None = None
     tokens: GoogleTokens
-    history_id: Optional[str] = None  # Gmail history ID for incremental sync
-    watch_expiry: Optional[datetime] = None  # Gmail push notification expiry
+    history_id: str | None = None  # Gmail history ID for incremental sync
+    watch_expiry: datetime | None = None  # Gmail push notification expiry
+    refresh_token_hash: str | None = None  # SHA-256 hash of current refresh token (G-008)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
@@ -30,4 +31,4 @@ class UserPublic(BaseModel):
     id: str
     email: str
     name: str
-    picture: Optional[str] = None
+    picture: str | None = None

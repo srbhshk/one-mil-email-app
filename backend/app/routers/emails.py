@@ -1,8 +1,9 @@
 """
 Emails router — list, get, send, sync endpoints.
 """
-from typing import Annotated, Optional
+
 from datetime import datetime
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
@@ -23,11 +24,11 @@ async def list_emails(
     current_user: Annotated[User, Depends(get_current_user)],
     email_service: Annotated[EmailService, Depends(get_email_service)],
     folder: EmailFolder = Query(EmailFolder.INBOX),
-    sender: Optional[str] = Query(None),
-    keyword: Optional[str] = Query(None),
-    is_read: Optional[bool] = Query(None),
-    date_from: Optional[datetime] = Query(None),
-    date_to: Optional[datetime] = Query(None),
+    sender: str | None = Query(None),
+    keyword: str | None = Query(None),
+    is_read: bool | None = Query(None),
+    date_from: datetime | None = Query(None),
+    date_to: datetime | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
 ) -> dict:

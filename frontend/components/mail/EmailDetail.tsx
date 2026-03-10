@@ -1,5 +1,6 @@
 "use client";
 
+import DOMPurify from "dompurify";
 import { useEmail } from "@/lib/hooks/use-emails";
 import { useUIStore } from "@/lib/store/ui-store";
 import { Button } from "@/components/ui/button";
@@ -121,7 +122,25 @@ export function EmailDetail({ emailId }: EmailDetailProps) {
             <div
               className="text-gray-800"
               dangerouslySetInnerHTML={{
-                __html: sanitizeHtml(email.body_html),
+                __html: DOMPurify.sanitize(email.body_html, {
+                  USE_PROFILES: { html: true },
+                  FORBID_TAGS: [
+                    "script",
+                    "style",
+                    "iframe",
+                    "object",
+                    "embed",
+                    "form",
+                  ],
+                  FORBID_ATTR: [
+                    "onerror",
+                    "onload",
+                    "onclick",
+                    "onmouseover",
+                    "onfocus",
+                    "onblur",
+                  ],
+                }),
               }}
             />
           ) : (
@@ -145,15 +164,4 @@ export function EmailDetail({ emailId }: EmailDetailProps) {
       </div>
     </div>
   );
-}
-
-/**
- * Basic HTML sanitization — strips script tags and dangerous attributes.
- * In production, use DOMPurify.
- */
-function sanitizeHtml(html: string): string {
-  return html
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
-    .replace(/on\w+="[^"]*"/gi, "")
-    .replace(/on\w+='[^']*'/gi, "");
 }

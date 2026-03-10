@@ -1,8 +1,9 @@
-from motor.motor_asyncio import AsyncIOMotorDatabase
-from app.models.email import Email, EmailListItem, EmailFolder, EmailFilterParams
-from datetime import datetime
-from typing import Optional
 import logging
+from datetime import datetime
+
+from motor.motor_asyncio import AsyncIOMotorDatabase
+
+from app.models.email import Email, EmailFilterParams, EmailListItem
 
 logger = logging.getLogger(__name__)
 
@@ -48,19 +49,18 @@ class EmailRepository:
         )
         return self._doc_to_email(result)
 
-    async def find_by_id(self, email_id: str, user_id: str) -> Optional[Email]:
+    async def find_by_id(self, email_id: str, user_id: str) -> Email | None:
         from bson import ObjectId
+
         try:
-            doc = await self.collection.find_one(
-                {"_id": ObjectId(email_id), "user_id": user_id}
-            )
+            doc = await self.collection.find_one({"_id": ObjectId(email_id), "user_id": user_id})
         except Exception:
             return None
         if doc:
             return self._doc_to_email(doc)
         return None
 
-    async def find_by_gmail_id(self, gmail_id: str, user_id: str) -> Optional[Email]:
+    async def find_by_gmail_id(self, gmail_id: str, user_id: str) -> Email | None:
         doc = await self.collection.find_one({"gmail_id": gmail_id, "user_id": user_id})
         if doc:
             return self._doc_to_email(doc)
@@ -94,26 +94,20 @@ class EmailRepository:
         total = await self.collection.count_documents(query)
         skip = (filters.page - 1) * filters.page_size
 
-        cursor = (
-            self.collection.find(query)
-            .sort("date", -1)
-            .skip(skip)
-            .limit(filters.page_size)
-        )
+        cursor = self.collection.find(query).sort("date", -1).skip(skip).limit(filters.page_size)
         docs = await cursor.to_list(length=filters.page_size)
         items = [self._doc_to_list_item(doc) for doc in docs]
         return items, total
 
     async def mark_read(self, email_id: str, user_id: str, is_read: bool = True) -> None:
         from bson import ObjectId
+
         await self.collection.update_one(
             {"_id": ObjectId(email_id), "user_id": user_id},
             {"$set": {"is_read": is_read, "updated_at": datetime.utcnow()}},
         )
 
-    async def get_latest_by_sender(
-        self, user_id: str, sender_email: str
-    ) -> Optional[EmailListItem]:
+    async def get_latest_by_sender(self, user_id: str, sender_email: str) -> EmailListItem | None:
         doc = await self.collection.find_one(
             {"user_id": user_id, "sender.email": {"$regex": sender_email, "$options": "i"}},
             sort=[("date", -1)],
@@ -122,9 +116,7 @@ class EmailRepository:
             return self._doc_to_list_item(doc)
         return None
 
-    async def search(
-        self, user_id: str, query_text: str, limit: int = 20
-    ) -> list[EmailListItem]:
+    async def search(self, user_id: str, query_text: str, limit: int = 20) -> list[EmailListItem]:
         query = {
             "user_id": user_id,
             "$or": [
